@@ -2,13 +2,13 @@
 
 Quick and dirty pure python library for capturing images from the Lepton over SPI (for example, on a Raspberry PI).
 
-Requires `cv2` and `numpy` modules, if you don't have them already. On a Debian-based system you can probably do this:
+Requires Python 3.9 or later. Install from a clone of this repository, ideally inside a virtual environment:
 
-    $ sudo apt-get install python-opencv python-numpy
+    $ python3 -m venv ~/pylepton-venv
+    $ source ~/pylepton-venv/bin/activate
+    $ pip install .
 
-You can run the examples in the working directory, but a distutils setup is included to install into site-packages for distribution:
-
-    $ sudo python setup.py install
+This installs the `numpy` and `opencv-python` dependencies and the `pylepton_capture` and `pylepton_overlay` commands.
 
 ## Example usage
 
