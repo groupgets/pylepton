@@ -1,5 +1,3 @@
-#!/usr/bin/env python
-
 import sys
 import numpy as np
 import cv2
@@ -14,7 +12,7 @@ def capture(flip_v = False, device = "/dev/spidev0.0"):
   np.right_shift(a, 8, a)
   return np.uint8(a)
 
-if __name__ == '__main__':
+def main():
   from optparse import OptionParser
 
   usage = "usage: %prog [options] output_file[.format]"
@@ -36,3 +34,6 @@ if __name__ == '__main__':
 
   image = capture(flip_v = options.flip_v, device = options.device)
   cv2.imwrite(args[0], image)
+
+if __name__ == '__main__':
+  main()

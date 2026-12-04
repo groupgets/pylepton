@@ -1,13 +1,17 @@
-#!/usr/bin/env python
-
+import sys
 import time
-import picamera
 import numpy as np
 import cv2
 import traceback
 from pylepton import Lepton
 
-def main(flip_v = False, alpha = 128, device = "/dev/spidev0.0"):
+def overlay(flip_v = False, alpha = 128, device = "/dev/spidev0.0"):
+  try:
+    import picamera
+  except ImportError:
+    sys.exit("pylepton_overlay needs the picamera module, which is not installed. "
+             "picamera needs the legacy Raspberry Pi camera stack.")
+
   # Create an array representing a 1280x720 image of
   # a cross through the center of the display. The shape of
   # the array must be of the form (height, width, color)
@@ -43,7 +47,7 @@ def main(flip_v = False, alpha = 128, device = "/dev/spidev0.0"):
     finally:
       camera.remove_overlay(o)
 
-if __name__ == '__main__':
+def main():
   from optparse import OptionParser
 
   usage = "usage: %prog [options] output_file[.format]"
@@ -63,4 +67,7 @@ if __name__ == '__main__':
 
   (options, args) = parser.parse_args()
 
-  main(flip_v = options.flip_v, alpha = options.alpha, device = options.device)
+  overlay(flip_v = options.flip_v, alpha = options.alpha, device = options.device)
+
+if __name__ == '__main__':
+  main()
