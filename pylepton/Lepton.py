@@ -70,7 +70,7 @@ class Lepton(object):
         self._txbuf.ctypes.data,                                            #   __u64     tx_buf;
         self._capture_buf.ctypes.data + Lepton.VOSPI_FRAME_SIZE_BYTES * i,  #   __u64     rx_buf;
         Lepton.VOSPI_FRAME_SIZE_BYTES,                                      #   __u32     len;
-        Lepton.SPEED,                                                       #   __u32     speed_hz;
+        self.SPEED,                                                         #   __u32     speed_hz;
         0,                                                                  #   __u16     delay_usecs;
         Lepton.BITS,                                                        #   __u8      bits_per_word;
         1,                                                                  #   __u8      cs_change;
@@ -86,8 +86,8 @@ class Lepton(object):
     ioctl(self._handle, SPI_IOC_RD_BITS_PER_WORD, struct.pack("=B", Lepton.BITS))
     ioctl(self._handle, SPI_IOC_WR_BITS_PER_WORD, struct.pack("=B", Lepton.BITS))
 
-    ioctl(self._handle, SPI_IOC_RD_MAX_SPEED_HZ, struct.pack("=I", Lepton.SPEED))
-    ioctl(self._handle, SPI_IOC_WR_MAX_SPEED_HZ, struct.pack("=I", Lepton.SPEED))
+    ioctl(self._handle, SPI_IOC_RD_MAX_SPEED_HZ, struct.pack("=I", self.SPEED))
+    ioctl(self._handle, SPI_IOC_WR_MAX_SPEED_HZ, struct.pack("=I", self.SPEED))
 
     return self
 

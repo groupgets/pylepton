@@ -1,10 +1,11 @@
 import sys
 import numpy as np
 import cv2
-from pylepton import Lepton
+from pylepton import Lepton, Lepton3x
 
-def capture(flip_v = False, device = "/dev/spidev0.0"):
-  with Lepton(device) as l:
+def capture(flip_v = False, device = "/dev/spidev0.0", lepton2 = False):
+  camera_class = Lepton if lepton2 else Lepton3x
+  with camera_class(device) as l:
     a,_ = l.capture()
   if flip_v:
     cv2.flip(a,0,a)
@@ -26,13 +27,17 @@ def main():
                     dest="device", default="/dev/spidev0.0",
                     help="specify the spi device node (might be /dev/spidev0.1 on a newer device)")
 
+  parser.add_option("--lepton2",
+                    action="store_true", dest="lepton2", default=False,
+                    help="capture 80x60 frames from a Lepton 2.x")
+
   (options, args) = parser.parse_args()
 
   if len(args) < 1:
     print("You must specify an output filename")
     sys.exit(1)
 
-  image = capture(flip_v = options.flip_v, device = options.device)
+  image = capture(flip_v = options.flip_v, device = options.device, lepton2 = options.lepton2)
   cv2.imwrite(args[0], image)
 
 if __name__ == '__main__':
