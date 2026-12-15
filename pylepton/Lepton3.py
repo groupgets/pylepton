@@ -3,47 +3,76 @@
 import numpy as np
 import time
 
-from .Lepton import Lepton
+from .Lepton import LeptonCore, _deadline
 
-class Lepton3x(Lepton):
-  def __init__(self, spi_dev = "/dev/spidev0.0"):
-    super(Lepton3x, self).__init__(spi_dev)
+class Lepton3x(LeptonCore):
+  """Communication class for a 160x120 FLIR Lepton 3.x module on SPI
 
-    self._xmit_buf = np.zeros((self._msg_size * Lepton.ROWS * 4), dtype=np.uint8)
-    self._capture_buf = np.zeros((Lepton.ROWS * 4, Lepton.VOSPI_FRAME_SIZE), dtype=np.uint16)
+  Args:
+    spi_dev (str): Location of SPI device node. Default '/dev/spidev0.0'.
+  """
 
-    for i in range(Lepton.ROWS * 4):
-      self._xmit_struct.pack_into(self._xmit_buf, i * self._msg_size,
-        self._txbuf.ctypes.data,                                            #   __u64     tx_buf;
-        self._capture_buf.ctypes.data + Lepton.VOSPI_FRAME_SIZE_BYTES * i,  #   __u64     rx_buf;
-        Lepton.VOSPI_FRAME_SIZE_BYTES,                                      #   __u32     len;
-        self.SPEED,                                                         #   __u32     speed_hz;
-        0,                                                                  #   __u16     delay_usecs;
-        Lepton.BITS,                                                        #   __u8      bits_per_word;
-        1,                                                                  #   __u8      cs_change;
-        0)                                                                  #   __u32     pad;
+  SEGMENTS = 4
 
-  def capture(self, data_buffer = None, log_time = False, debug_print = False):
+  @staticmethod
+  def _segment_number(packet_id):
+    """Segment number from packet 20's ID (not yet byteswapped), or None if packet 20 is not in place."""
+    if (packet_id & 0xFF0F) != 0x1400: # make sure that this is a well-formed segment, should find line 20 here
+      return None
+    return (packet_id & 0x00F0) >> 4
+
+  def capture(self, data_buffer = None, log_time = False, debug_print = False,
+              max_retries = 20, timeout = 5.0):
+    """Capture a 160x120 frame from a Lepton 3.x as four 60-packet segments.
+
+    Args:
+      data_buffer (numpy.ndarray): Optional. If specified, should be ``(120,160,1)`` with `dtype`=``numpy.uint16``.
+      max_retries (int): Optional. Malformed or out-of-order segments to resync on before giving up. None retries forever.
+      timeout (float): Optional. Seconds to wait for a full frame before giving up. None waits forever.
+
+    Returns:
+      tuple consisting of (data_buffer, frame_id)
+
+    Raises:
+      LeptonCaptureError: no full frame within max_retries or timeout.
+    """
 
     if data_buffer is None:
-      data_buffer = np.ndarray((Lepton.ROWS * 2, Lepton.COLS * 2), dtype=np.uint16)
-    elif data_buffer.ndim < 2 or data_buffer.shape[0] < Lepton.ROWS * 2 or data_buffer.shape[1] < Lepton.COLS * 2 or data_buffer.itemsize < 2:
+      data_buffer = np.ndarray((LeptonCore.ROWS * 2, LeptonCore.COLS * 2), dtype=np.uint16)
+    elif data_buffer.ndim < 2 or data_buffer.shape[0] < LeptonCore.ROWS * 2 or data_buffer.shape[1] < LeptonCore.COLS * 2 or data_buffer.itemsize < 2:
       raise Exception("Provided input array not large enough")
 
-    start = time.time()
+    deadline = _deadline(timeout)
+    retries = 0
+    segment_bytes = self._msg_size * LeptonCore.ROWS
 
-    Lepton.capture_segment(self._handle, self._xmit_buf[:self._msg_size * Lepton.ROWS], self._msg_size, self._capture_buf[0])
-
-    while (self._capture_buf[20, 0] & 0x00F0) != 0x10: # are we at segment 1 yet?
-      # print("Not at start ({0})!".format(self._capture_buf[20, 0] & 0x00F0))
-      if (self._capture_buf[20, 0] & 0xFF0F) != 0x1400: # make sure that this is a well-formed frame, should find line 20 here
-        print("Garbage frame number resetting...")
-        time.sleep(0.185)
+    while True:
       start = time.time()
-      Lepton.capture_segment(self._handle, self._xmit_buf[:self._msg_size * Lepton.ROWS], self._msg_size, self._capture_buf[0])
+      self._read_segment(self._xmit_buf[:segment_bytes], self._capture_buf[0], deadline)
+      segment = self._segment_number(self._capture_buf[20, 0])
+      if segment is None:
+        retries = self._count_retry(retries, max_retries)
+        if debug_print:
+          print("Garbage frame number resetting...")
+        # Leave chip select deasserted for at least 185 ms to reset
+        time.sleep(0.185)
+        continue
+      if segment != 1: # wait for segment 1 to start a frame
+        continue
 
-    for i in range(1,4):
-      Lepton.capture_segment(self._handle, self._xmit_buf[self._msg_size * Lepton.ROWS * i:self._msg_size * Lepton.ROWS * (i+1)], self._msg_size, self._capture_buf[i*Lepton.ROWS])
+      for i in range(1, 4):
+        self._read_segment(self._xmit_buf[segment_bytes * i:segment_bytes * (i+1)], self._capture_buf[i*LeptonCore.ROWS], deadline)
+        segment = self._segment_number(self._capture_buf[i*LeptonCore.ROWS + 20, 0])
+        if segment != i + 1:
+          # Missing or out-of-order segment: drop the frame and wait for segment 1 again
+          retries = self._count_retry(retries, max_retries)
+          if debug_print:
+            print("Expected segment {0}, got {1}, resyncing...".format(i + 1, segment))
+          if segment is None:
+            time.sleep(0.185)
+          break
+      else:
+        break
 
     end = time.time()
     self._capture_buf.byteswap(True)

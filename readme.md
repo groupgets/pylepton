@@ -28,7 +28,7 @@ Image data from `capture()` is raw, non-normalized 16-bit words from the sensor.
 
 `capture()` also returns a frame ID, currently the sum of all pixels. Compare it between calls to skip a frame whose sum matches the last one (most likely a repeat), as `pylepton_overlay` does. Ideally this will become a real frame ID from telemetry.
 
-Note also that the `Lepton3x` and `Lepton` constructors can take as an optional argument the SPI device on which to find the Lepton. If in your system that device is `/dev/spidev0.1`, you can instantiate lepton as such:
+Note also that the `Lepton3x` and `Lepton2` constructors can take as an optional argument the SPI device on which to find the Lepton. If in your system that device is `/dev/spidev0.1`, you can instantiate lepton as such:
 
     ...
     with Lepton3x("/dev/spidev0.1") as l:
@@ -36,14 +36,25 @@ Note also that the `Lepton3x` and `Lepton` constructors can take as an optional 
 
 ### Lepton 2.x
 
-For a Lepton 2.x, use `Lepton` in place of `Lepton3x`. Its `capture()` returns a `(60,80,1)` array:
+For a Lepton 2.x, use `Lepton2` in place of `Lepton3x`. Its `capture()` returns a `(60,80,1)` array:
 
-    from pylepton import Lepton
+    from pylepton import Lepton2
 
-    with Lepton() as l:
+    with Lepton2() as l:
       a,_ = l.capture()
 
+`Lepton` still works as another name for `Lepton2`.
+
 Both example programs take a `--lepton2` option for this camera.
+
+### Errors
+
+Entering the `with` block raises `FileNotFoundError`, `PermissionError` or `OSError` when the SPI device can't be opened or set up. Open errors name the device in their message. `capture()` raises `LeptonCaptureError` (`from pylepton import LeptonCaptureError`) when no valid frame arrives after `max_retries` retries (default 20) or within `timeout` seconds (default 5.0). Pass `None` to turn either limit off:
+
+    with Lepton3x() as l:
+      a,_ = l.capture(max_retries=None, timeout=10.0)
+
+`pylepton_capture` prints these errors without a traceback and exits with status 1.
 
 ## Example programs
 

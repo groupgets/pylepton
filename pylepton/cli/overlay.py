@@ -3,7 +3,8 @@ import time
 import numpy as np
 import cv2
 import traceback
-from pylepton import Lepton, Lepton3x
+from pylepton import Lepton2, Lepton3x
+from pylepton.cli import ERRORS, exit_with_error
 
 def overlay(flip_v = False, alpha = 128, device = "/dev/spidev0.0", lepton2 = False):
   try:
@@ -16,7 +17,7 @@ def overlay(flip_v = False, alpha = 128, device = "/dev/spidev0.0", lepton2 = Fa
   # a cross through the center of the display. The shape of
   # the array must be of the form (height, width, color)
   a = np.zeros((240, 320, 3), dtype=np.uint8)
-  camera_class = Lepton if lepton2 else Lepton3x
+  camera_class = Lepton2 if lepton2 else Lepton3x
   rows, cols = (60, 80) if lepton2 else (120, 160)
   lepton_buf = np.zeros((rows, cols, 1), dtype=np.uint16)
 
@@ -44,6 +45,8 @@ def overlay(flip_v = False, alpha = 128, device = "/dev/spidev0.0", lepton2 = Fa
           np.right_shift(lepton_buf, 8, lepton_buf)
           a[:lepton_buf.shape[0], :lepton_buf.shape[1], :] = lepton_buf
           o.update(np.getbuffer(a))
+    except ERRORS:
+      raise
     except Exception:
       traceback.print_exc()
     finally:
@@ -73,7 +76,10 @@ def main():
 
   (options, args) = parser.parse_args()
 
-  overlay(flip_v = options.flip_v, alpha = options.alpha, device = options.device, lepton2 = options.lepton2)
+  try:
+    overlay(flip_v = options.flip_v, alpha = options.alpha, device = options.device, lepton2 = options.lepton2)
+  except ERRORS as e:
+    exit_with_error("pylepton_overlay", e)
 
 if __name__ == '__main__':
   main()

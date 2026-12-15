@@ -1,10 +1,11 @@
 import sys
 import numpy as np
 import cv2
-from pylepton import Lepton, Lepton3x
+from pylepton import Lepton2, Lepton3x
+from pylepton.cli import ERRORS, exit_with_error
 
 def capture(flip_v = False, device = "/dev/spidev0.0", lepton2 = False):
-  camera_class = Lepton if lepton2 else Lepton3x
+  camera_class = Lepton2 if lepton2 else Lepton3x
   with camera_class(device) as l:
     a,_ = l.capture()
   if flip_v:
@@ -37,7 +38,10 @@ def main():
     print("You must specify an output filename")
     sys.exit(1)
 
-  image = capture(flip_v = options.flip_v, device = options.device, lepton2 = options.lepton2)
+  try:
+    image = capture(flip_v = options.flip_v, device = options.device, lepton2 = options.lepton2)
+  except ERRORS as e:
+    exit_with_error("pylepton_capture", e)
   cv2.imwrite(args[0], image)
 
 if __name__ == '__main__':
